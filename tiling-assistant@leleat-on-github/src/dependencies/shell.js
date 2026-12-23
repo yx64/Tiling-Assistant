@@ -1,6 +1,7 @@
 export {
     Extension,
-    gettext as _
+    gettext as _,
+    InjectionManager
 } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 export * as Config from 'resource:///org/gnome/shell/misc/config.js';

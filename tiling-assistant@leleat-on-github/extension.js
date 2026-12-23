@@ -25,6 +25,7 @@ import KeybindingHandler from './src/extension/keybindingHandler.js';
 import LayoutsManager from './src/extension/layoutsManager.js';
 import AltTabOverride from './src/extension/altTab.js';
 import FocusHintManager from './src/extension/focusHint.js';
+import MonitorRestore from './src/extension/monitorRestore.js';
 import { Rect, Util } from './src/extension/utility.js';
 
 Gio._promisify(Gio.File.prototype, 'load_contents_async');
@@ -231,6 +232,16 @@ export default class TilingAssistantExtension extends Extension {
 
         // Restore tiled window properties after session was unlocked.
         await this._loadAfterSessionLock(cancellable);
+        if (cancellable.is_cancelled())
+            return;
+
+        // Not tried with older versions. 48 lacks the monitors-changing signal.
+        if (Util.getShellVersion()[0] >= 50) {
+            this._twm.monitorRestore = new MonitorRestore();
+            if (this._lockedPlaces)
+                this._twm.monitorRestore.resume(this._lockedPlaces);
+        }
+        this._lockedPlaces = null;
 
         // Setting used for detection of a fresh install and do compatibility
         // changes if necessary...
@@ -241,6 +252,10 @@ export default class TilingAssistantExtension extends Extension {
         // Save tiled window properties, if the session was locked to restore
         // them after the session is unlocked again.
         this._saveBeforeSessionLock();
+        // Not there yet, if the session got locked again right away
+        this._lockedPlaces = this._twm?.monitorRestore?.destroy() ?? this._lockedPlaces;
+        if (this._twm)
+            this._twm.monitorRestore = null;
 
         this._cancellable?.cancel();
         this._cancellable = null;

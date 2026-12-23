@@ -10,6 +10,9 @@ import { Rect, Util } from './utility.js';
  * class so this doesn't need to be instanced.
  */
 export class TilingWindowManager {
+    /** @type {MonitorRestore|null} */
+    static monitorRestore = null;
+
     static initialize() {
         this._signals = new TilingSignals();
 
@@ -472,6 +475,14 @@ export class TilingWindowManager {
     }
 
     /**
+     * @returns {boolean} whether windows change workspaces, because one is
+     *      inserted before theirs
+     */
+    static isInsertingWorkspace() {
+        return this._ignoreWsChange;
+    }
+
+    /**
      * @param {Map<number, number[]>} tileGroups
      */
     static setTileGroups(tileGroups) {
@@ -516,7 +527,7 @@ export class TilingWindowManager {
             const wsChangeSignal = signals.get(TilingSignals.WS_CHANGED);
             wsChangeSignal && window.disconnect(wsChangeSignal);
 
-            const wsId = window.connect('workspace-changed', () => this._onWindowWorkspaceChanged(window));
+            const wsId = window.connect('workspace-changed', () => this.onWindowWorkspaceChanged(window));
             signals.set(TilingSignals.WS_CHANGED, wsId);
 
             // Reconnect raise signal
@@ -524,6 +535,10 @@ export class TilingWindowManager {
             raiseSignal && window.disconnect(raiseSignal);
 
             const raiseId = window.connect('raised', raisedWindow => {
+                // It raises windows to put them back in their order
+                if (this.monitorRestore?.isChanging())
+                    return;
+
                 const raisedWindowId = raisedWindow.get_id();
                 if (Settings.getBoolean('enable-raise-tile-group')) {
                     const raisedWindowsTileGroup = this._tileGroups.get(raisedWindowId);
@@ -538,6 +553,11 @@ export class TilingWindowManager {
                             this.clearTilingProps(wId);
                             return;
                         }
+
+                        // Only some windows of the group may have moved back
+                        // to a monitor that was plugged in again.
+                        if (this.getMonitorFor(w) !== this.getMonitorFor(raisedWindow))
+                            return;
 
                         // Prevent an infinite loop of windows raising each other
                         w.block_signal_handler(otherRaiseId);
@@ -1427,7 +1447,7 @@ export class TilingWindowManager {
         signals.set(TilingSignals.UNMANAGING, umId);
 
         // Refresh 'workspace-changed' signal
-        const wsId = window.connect('workspace-changed', () => this._onWindowWorkspaceChanged(window));
+        const wsId = window.connect('workspace-changed', () => this.onWindowWorkspaceChanged(window));
         this._signals.getSignalsFor(wId).set(TilingSignals.WS_CHANGED, wsId);
     }
 
@@ -1508,7 +1528,7 @@ export class TilingWindowManager {
      *
      * @param {Meta.Window} window
      */
-    static _onWindowWorkspaceChanged(window) {
+    static onWindowWorkspaceChanged(window) {
         // Closing a window triggers a ws-changed signal, which may lead to a
         // crash, if we try to operate on it any further.
         try {
@@ -1517,7 +1537,7 @@ export class TilingWindowManager {
             return;
         }
 
-        if (this._windowsBeingTiled.has(window))
+        if (this._windowsBeingTiled.has(window) || this.monitorRestore?.handles(window))
             return;
 
         // Inserting a workspace moves the windows on the following workspaces
