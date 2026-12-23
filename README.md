@@ -2,6 +2,47 @@
 
 Tiling Assistant is a GNOME Shell extension which adds a Windows-like snap assist to the GNOME desktop. It expands GNOME's 2 column tiling layout and adds many more features.
 
+## About this branch
+
+This branch adds one feature to version 56: windows stay with their monitor when it is turned off or unplugged and comes back.
+
+- When a monitor goes away, its windows move to the primary one. Tiled windows stay tiled in the same place, floating windows keep their size and relative position.
+- When it comes back, they return to where they were, tiled ones pixel by pixel. Their workspace, the stacking and the order in the window switcher stay as they were, and the focus stays where it is.
+- Windows that you used, moved or resized in the meantime stay on the monitor you used them on.
+- It works for any number of monitors, in any order, also if all of them go away, while the session is locked, or if only the resolution or the scale changes.
+
+There is nothing to set up. Good to know:
+
+- It needs GNOME 50 or 51. With older versions the rest of the extension works as before. For GNOME 50, use 50.6 or later if you can: earlier releases have bugs in Mutter that affect windows when monitors change.
+- Mutter waits about 3 seconds after a monitor is gone before it does anything. An extension can't change that.
+- Monitors are told apart by their connector and model. Windows don't move back if you plug the monitor in elsewhere, or another model into the same connector.
+- Nothing is kept when you log out.
+- If workspaces are only on the primary monitor, windows from another monitor are only visible on one workspace while they are on the primary one.
+
+It was tested in headless sessions with virtual monitors, with Wayland and X11 windows, on GNOME 50.1 and 51.2.
+
+To install it, clone this branch and run the build script. It needs `gettext`, `zip` and `glib-compile-schemas`:
+
+```sh
+git clone --branch monitor-hotplug-restore-no-pr https://github.com/yx64/Tiling-Assistant.git
+cd Tiling-Assistant
+scripts/build.sh -i
+```
+
+Then log out and in again, and enable the extension:
+
+```sh
+gnome-extensions enable tiling-assistant@leleat-on-github
+```
+
+On Ubuntu, first disable the copy that comes with the system. Only one of them can be enabled:
+
+```sh
+gnome-extensions disable tiling-assistant@ubuntu.com
+```
+
+To go back, uninstall it with `gnome-extensions uninstall tiling-assistant@leleat-on-github` and log out and in again. Then install the released version, or enable the one from Ubuntu again.
+
 ## Features
 
 Please visit the [wiki](https://github.com/ubuntu/Tiling-Assistant/wiki) for a list of all features. You'll also find videos and explanations for each of them there.
